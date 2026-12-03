@@ -92,6 +92,8 @@ AnasaziModel::AnasaziModel(std::string propsFile, int argc, char** argv, boost::
 	param.tensionConstant = repast::strToDouble(props->getProperty("tension.constant"));
 	param.deathRad = repast::strToInt(props->getProperty("death.radius"));
 	param.deathDecay = repast::strToDouble(props->getProperty("death.decay"));
+	param.ageDeathVal = repast::strToDouble(props->getProperty("age.death.val"));
+	param.leaveVal = repast::strToDouble(props->getProperty("leave.val"));
 
 	year = param.startYear;
 	stopAt = param.endYear - param.startYear + 1;
@@ -104,7 +106,7 @@ AnasaziModel::AnasaziModel(std::string propsFile, int argc, char** argv, boost::
 	soilGen = new repast::NormalGenerator(repast::Random::instance()->createNormalGenerator(0,param.spatialVariance));
 	initAgeGen = new repast::IntUniformGenerator(repast::Random::instance()->createUniIntGenerator(0,param.minDeathAge));
 	initMaizeGen = new repast::IntUniformGenerator(repast::Random::instance()->createUniIntGenerator(param.initMinCorn,param.initMaxCorn));
-	initTensionGen = new repast::DoubleUniformGenerator(repast::Random::instance()->createUniDoubleGenerator(0.0, 1.0));
+	initTensionGen = new repast::DoubleUniformGenerator(repast::Random::instance()->createUniDoubleGenerator(0.5, 1));
 	string resultFile = props->getProperty("result.file");
 	out.open(resultFile);
 	out << "Year,Number-of-Households" << endl;
@@ -148,7 +150,7 @@ void AnasaziModel::initAgents()
 		int initAge = initAgeGen->next();
 		int mStorage = initMaizeGen->next();
 		float tFact = initTensionGen->next();
-		Household* agent = new Household(id, initAge, deathAgeGen->next(), mStorage, tFact);
+		Household* agent = new Household(id, initAge, deathAgeGen->next(), mStorage, tFact, 0); // 0 means 0 deaths
 		context.addAgent(agent);
 
 		bool houseNotFound = true;
@@ -573,15 +575,7 @@ void AnasaziModel::updateHouseholdProperties()
         household = (*it);
         if(household->death()) 
         {
-			/* //make cell a recent death site - DEPRECATED
-			// gets grid coords
-			std::vector<int> houseIntLocation;
-			householdSpace->getLocation(household->getId(), houseIntLocation);
-			repast::Point<int> pt(houseIntLocation);
-
-			Location* currentLoc = locationSpace->getObjectAt(pt);
-			//currentLoc->updateDeath(1); //make sure this can eventually be set back to zero !*/
-			radiusDeath(household);
+			radiusDeath(household, param.ageDeathVal); //old age only
 			removeHousehold(household); 
         }
             
@@ -598,7 +592,8 @@ void AnasaziModel::updateHouseholdProperties()
                 repast::AgentId id(houseID, rank, 2);
                 int mStorage = household->splitMaizeStored(param.maizeStorageRatio);
 				float tFact = initTensionGen->next();
-                Household* newAgent = new Household(id, 0, deathAgeGen->next(), mStorage, tFact);
+				float deaths = household->getDeaths();
+                Household* newAgent = new Household(id, 0, deathAgeGen->next(), mStorage, tFact, deaths);
                 context.addAgent(newAgent);
 
                 std::vector<int> loc;
@@ -670,6 +665,7 @@ bool AnasaziModel::fieldSearch(Household* household)
 		range++;
 		if(range > maxRange)
 		{
+			radiusDeath(household, param.leaveVal);
 			removeHousehold(household);
 			return false;
 		}
@@ -813,19 +809,20 @@ bool AnasaziModel::relocateHousehold(Household* household)
 		}
 }
 
+/*
 float AnasaziModel::checkDeath(Household* household)
 {
-/*     if (household == nullptr || householdSpace == nullptr || locationSpace == nullptr)
+     if (household == nullptr || householdSpace == nullptr || locationSpace == nullptr)
     {
         return 0.0f;
-    } */
+    } 
     std::vector<int> houseIntLocation;
     householdSpace->getLocation(household->getId(), houseIntLocation);
     
-    /* if (houseIntLocation.empty())
+     if (houseIntLocation.empty())
     {
         return 0.0f;
-    } */
+    } 
 
     repast::Point<int> center(houseIntLocation);
 
@@ -876,8 +873,9 @@ float AnasaziModel::checkDeath(Household* household)
     float needs = household->calculateNeeds(param.householdBaseNeed, param.tensionConstant);
     return needs;
 }
+*/
 
-void AnasaziModel::radiusDeath(Household* household)
+void AnasaziModel::radiusDeath(Household* household, double value)
 {
     std::vector<int> houseIntLocation;
     householdSpace->getLocation(household->getId(), houseIntLocation);
@@ -932,7 +930,7 @@ void AnasaziModel::radiusDeath(Household* household)
             {
                 if (tempHouse != nullptr)
                 {
-                    tempHouse->witnessDeath();
+                    tempHouse->witnessDeath(value);
                 }
             }
         }

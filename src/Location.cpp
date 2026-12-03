@@ -90,12 +90,12 @@ void Location::addWaterSource(int waterType, int startYear, int endYear)
 }
 
 //get recent death information
-bool Location::getDeath()
+bool Location::getDeath() //DEPRECATED
 {
 	return recentDeath;
 }
 
-void Location::updateDeath(bool died)
+void Location::updateDeath(bool died) //DEPRECATED
 {
 	recentDeath = died;
 }

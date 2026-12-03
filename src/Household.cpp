@@ -5,14 +5,14 @@
 #include <stdio.h>
 #include "repast_hpc/Random.h"
 
-Household::Household(repast::AgentId id, int a, int deAge, int mStorage, float tFact)
+Household::Household(repast::AgentId id, int a, int deAge, int mStorage, float tFact, float deaths)
 {
 	householdId = id;
 	age = a;
 	deathAge = deAge;
 	maizeStorage = mStorage;
 	assignedField = NULL;
-	deathsWitnessed = 0;
+	deathsWitnessed = deaths;
 	needs = 800; //hardcode rn, initialise only
 	tensionFactor = tFact;
 }
@@ -83,25 +83,30 @@ void Household::chooseField(Location* Field)
 	assignedField = Field;
 }
 
-void Household::witnessDeath()
+void Household::witnessDeath(double val)
 {
-	if(deathsWitnessed <20){
-		deathsWitnessed++;
+	if(deathsWitnessed <100){
+		deathsWitnessed = deathsWitnessed + val;
 	}
 }
 
 void Household::grieve(float deathDecay)
 {
-	if(deathsWitnessed >0){
+	if(deathsWitnessed >deathDecay){
 		deathsWitnessed = deathsWitnessed - deathDecay;
 	}
 }
 
-float Household::calculateNeeds(int baseNeed, float tensionConst)  // make this exponential, 1 neighbour dead is whatever, if 10 neighbours die im out 
+float Household::calculateNeeds(int baseNeed, float tensionConst)   
 {
-	float tension = deathsWitnessed * 1;
-	needs = baseNeed + tension * exp(tensionFactor) * 0.1 *baseNeed; //changed to 2.5 genocide, trying exp.
-	std::cout << "A death has been witnessed. Variable value: " << tension << std::endl;
+	float tension = deathsWitnessed * tensionConst;
+	needs = baseNeed * (1 +  exp(tension) * tensionFactor * !!deathsWitnessed) ; //!!deathswitnessed = 0 for no deaths witnessed, 1 for any deaths witnessed
+	std::cout << "Tension = " << tension << std::endl; //DEBUG
 
 	return needs;
+}
+
+float Household::getDeaths()
+{
+	return deathsWitnessed;
 }

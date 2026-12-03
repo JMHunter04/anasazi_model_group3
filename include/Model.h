@@ -42,9 +42,12 @@ private:
 		double fertilityProbability;
 		double harvestAdjustment;
 		double maizeStorageRatio;
+
 		double tensionConstant;
 		int deathRad;
 		double deathDecay;
+		double ageDeathVal;
+		double leaveVal;
 	} param;
 
 	struct PDSI
@@ -110,7 +113,7 @@ public:
 	void removeHousehold(Household* household);
 	bool relocateHousehold(Household* household);
 	float checkDeath(Household* household);
-	void radiusDeath(Household* household);
+	void radiusDeath(Household* household, double val);
 };
 
 #endif

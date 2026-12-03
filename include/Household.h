@@ -19,7 +19,7 @@ private:
 	float tensionFactor;
 
 public:
-	Household(repast::AgentId id,int a, int deathAge, int mStorage, float tFact);
+	Household(repast::AgentId id,int a, int deathAge, int mStorage, float tFact, float deaths);
 	~Household();
 
 	/* Required Getters */
@@ -34,9 +34,10 @@ public:
 	bool fission(int minFissionAge, int maxFissionAge, double gen, double fProb);
 	void nextYear(float needs);
 	void chooseField(Location* Field);
-	void witnessDeath();
+	void witnessDeath(double val);
 	void grieve(float deathDecay);
 	float calculateNeeds(int baseNeed, float tensionConst);
+	float getDeaths();
 };
 
 #endif

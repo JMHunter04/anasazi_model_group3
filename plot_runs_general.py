@@ -8,6 +8,8 @@ Usage (run from inside the model folder):
 Each CSV must have the year in the first column and the number of households
 in the second (this is what NumberOfHousehold.csv contains). Header lines are
 skipped automatically. The historical line comes from data/target_data.csv.
+
+python3 plot_runs_general.py NumberOfHousehold*.csv -o newTension.png
 """
 import argparse
 import csv
