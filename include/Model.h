@@ -23,6 +23,8 @@ private:
 	int houseID = 0;
 
 	std::ofstream out;
+
+	std::ofstream migOut; // Migration.csv
 	struct Parameters
 	{
 		int startYear;
@@ -92,6 +94,13 @@ private:
 	repast::NormalGenerator* soilGen;// = repast::Random::instance()->createNormalGenerator(0,sqrt(0.1));
 	repast::IntUniformGenerator* initAgeGen;// = repast::Random::instance()->createUniIntGenerator(0,29);
 	repast::IntUniformGenerator* initMaizeGen;// = repast::Random::instance()->createUniIntGenerator(1000,1600);
+
+
+	repast::DoubleUniformGenerator* migDrawGen;   // u_k(t) ~ U(0,1)
+	repast::IntUniformGenerator* migAgeGen;       // a_k
+	repast::IntUniformGenerator* migMaizeGen;     // S_k
+	repast::IntUniformGenerator* migXGen;         // arrival cell x
+	repast::IntUniformGenerator* migYGen;         // arrival cell y
 
 
 public:

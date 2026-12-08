@@ -110,15 +110,27 @@ AnasaziModel::AnasaziModel(std::string propsFile, int argc, char** argv, boost::
 	initAgeGen = new repast::IntUniformGenerator(repast::Random::instance()->createUniIntGenerator(0,param.minDeathAge));
 	initMaizeGen = new repast::IntUniformGenerator(repast::Random::instance()->createUniIntGenerator(param.initMinCorn,param.initMaxCorn));
 
+	migDrawGen  = new repast::DoubleUniformGenerator(repast::Random::instance()->createUniDoubleGenerator(0,1));
+	migAgeGen   = new repast::IntUniformGenerator(repast::Random::instance()->createUniIntGenerator(param.migMinAge,param.migMaxAge));
+	migMaizeGen = new repast::IntUniformGenerator(repast::Random::instance()->createUniIntGenerator(param.migMinMaize,param.migMaxMaize));
+	migXGen     = new repast::IntUniformGenerator(repast::Random::instance()->createUniIntGenerator(0,boardSizeX-1));
+	migYGen     = new repast::IntUniformGenerator(repast::Random::instance()->createUniIntGenerator(0,boardSizeY-1));
+
 	string resultFile = props->getProperty("result.file");
 	out.open(resultFile);
 	out << "Year,Number-of-Households" << endl;
+
+
+	string migFile = props->getProperty("migration.result.file");
+	migOut.open(migFile);
+	migOut << "Year,Reputation,MigrationProbability,Arrivals,Settled" << endl;
 }
 
 AnasaziModel::~AnasaziModel()
 {
 	delete props;
 	out.close();
+	migOut.close();
 }
 
 void AnasaziModel::initAgents()
