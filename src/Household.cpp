@@ -65,7 +65,7 @@ bool Household::fission(int minFissionAge, int maxFissionAge, double gen, double
 	}
 }
 
-void Household::nextYear(int needs)
+void Household::nextYear(int needs, int maxStorage)
 {
 	age++;
 	lastHarvest = currentHarvest;                              // this year's becomes last year's
@@ -83,4 +83,12 @@ void Household::chooseField(Location* Field)
 	Field->setState(2);
 
 	assignedField = Field;
+}
+
+bool Household::speaksPositively(int buffer, double wMax) const
+{
+	if (lastHarvest < 0) return false;            // first year: nothing to compare
+	return (currentHarvest >= lastHarvest)        // H_i(t) >= H_i(t-1)
+		&& (maizeStorage >= buffer)               // S_i(t) >= B
+		&& (deathsWitnessed < wMax);              // W_i(t) < w_max
 }
