@@ -90,6 +90,17 @@ AnasaziModel::AnasaziModel(std::string propsFile, int argc, char** argv, boost::
 	param.harvestAdjustment = repast::strToDouble(props->getProperty("harvest.adj"));
 	param.maizeStorageRatio = repast::strToDouble(props->getProperty("new.household.ini.maize"));
 
+
+	param.migBuffer       = repast::strToInt(props->getProperty("migration.buffer"));
+	param.migMaxWitnessed = repast::strToDouble(props->getProperty("migration.max.witnessed"));
+	param.migBeta0        = repast::strToDouble(props->getProperty("migration.beta0"));
+	param.migBeta1        = repast::strToDouble(props->getProperty("migration.beta1"));
+	param.migMax          = repast::strToInt(props->getProperty("migration.max.migrants"));
+	param.migMinAge       = repast::strToInt(props->getProperty("migration.min.age"));
+	param.migMaxAge       = repast::strToInt(props->getProperty("migration.max.age"));
+	param.migMinMaize     = repast::strToInt(props->getProperty("migration.min.maize"));
+	param.migMaxMaize     = repast::strToInt(props->getProperty("migration.max.maize"));
+
 	year = param.startYear;
 	stopAt = param.endYear - param.startYear + 1;
 	fissionGen = new repast::DoubleUniformGenerator(repast::Random::instance()->createUniDoubleGenerator(0,1));

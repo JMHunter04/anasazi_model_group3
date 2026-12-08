@@ -42,6 +42,13 @@ private:
 		double fertilityProbability;
 		double harvestAdjustment;
 		double maizeStorageRatio;
+		int migBuffer;          // B
+		double migMaxWitnessed; // w_max
+		double migBeta0;        // beta_0
+		double migBeta1;        // beta_1
+		int migMax;             // M_max
+		int migMinAge, migMaxAge;       // a_k range
+		int migMinMaize, migMaxMaize;   // S_k range
 	} param;
 
 	struct PDSI
