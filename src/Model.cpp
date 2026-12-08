@@ -590,7 +590,7 @@ void AnasaziModel::updateHouseholdProperties()
             }
             if(fieldFound)
             {
-                household->nextYear(param.householdNeed);
+                household->nextYear(param.householdNeed, param.maxStorage);
             }
             
         }

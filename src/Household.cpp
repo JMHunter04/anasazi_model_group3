@@ -12,6 +12,8 @@ Household::Household(repast::AgentId id, int a, int deAge, int mStorage)
 	deathAge = deAge;
 	maizeStorage = mStorage;
 	assignedField = NULL;
+	currentHarvest = -1;   // no harvest yet
+	lastHarvest = -1;      // so the household cannot report in its first year
 }
 
 Household::~Household()
@@ -66,7 +68,10 @@ bool Household::fission(int minFissionAge, int maxFissionAge, double gen, double
 void Household::nextYear(int needs)
 {
 	age++;
-	maizeStorage = assignedField->getExpectedYield() + maizeStorage - needs;
+	lastHarvest = currentHarvest;                              // this year's becomes last year's
+	currentHarvest = assignedField->getExpectedYield();        // new harvest
+	maizeStorage = currentHarvest + maizeStorage - needs;      // harvest in, 800 kg eaten
+	if (maizeStorage > maxStorage) maizeStorage = maxStorage;  // storage cap
 }
 
 void Household::chooseField(Location* Field)

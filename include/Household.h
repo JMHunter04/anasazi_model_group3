@@ -15,6 +15,10 @@ private:
 	int age;
 	int deathAge;
 
+	// Migration Feature
+	int currentHarvest; // H_i(t)
+	int lastHarvest; // H_i(t-1)
+
 public:
 	Household(repast::AgentId id,int a, int deathAge, int mStorage);
 	~Household();
@@ -29,7 +33,7 @@ public:
 	bool checkMaize(int needs);
 	bool death();
 	bool fission(int minFissionAge, int maxFissionAge, double gen, double fProb);
-	void nextYear(int needs);
+	void nextYear(int needs, int maxStorage);
 	void chooseField(Location* Field);
 };
 
