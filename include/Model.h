@@ -122,6 +122,11 @@ public:
 	bool fieldSearch(Household* household);
 	void removeHousehold(Household* household);
 	bool relocateHousehold(Household* household);
+	
+	void migrationStep();
+	double calculateReputation();
+	double migrationProbability(double R);
+	bool addNewcomer();
 };
 
 #endif

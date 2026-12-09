@@ -219,6 +219,7 @@ void AnasaziModel::doPerTick()
 	writeOutputToFile();
 	year++;
 	updateHouseholdProperties();
+	migrationstep();
 }
 
 void AnasaziModel::initSchedule(repast::ScheduleRunner& runner)
@@ -806,4 +807,79 @@ bool AnasaziModel::relocateHousehold(Household* household)
 			householdSpace->moveTo(household->getId(),repast::Point<int>(futureHouseIntLocation));
 			return true;
 		}
+}
+
+double AnasaziModel::calculateReputation()
+{
+	int N = context.size();
+	if (N < 1) return 0.0;						// Empty Valley (R = 0)
+
+	std::vector<Household*> agents;
+	context.selectAgents(repast::SharedContext<Household>::LOCAL, N, agents);
+
+	int postive = 0;
+	for (std::vector<Household*>::iterator it = agents.begin(); it != agents.end(); ++it)
+	{
+		if ((*it)->speaksPositively(param.migBuffer, param.migMaxWitnessed))
+			positive++;
+	}
+	return (double)postive/N 					// Share reporting 1
+}
+
+double AnasaziModel::migrationProbability(double R)
+{
+	return 1.0 / (1.0 + exp(-(param.migBeta0 + param.migBeta1 * R)));
+}
+
+bool AnasaziModel::addNewcomer()
+{
+	int rank = repast::RepastProcess::instance()->rank();
+	repast::AgentId id(houseID, rank, 2);
+	houseID++;
+
+	int age      = migAgeGen->next();     // a_k
+	int deathAge = deathAgeGen->next();   // d_k (same range as everyone)
+	int maize    = migMaizeGen->next();   // S_k
+
+	Household* newcomer = new Household(id, age, deathAge, maize);
+	context.addAgent(newcomer);
+
+	// L_k^0: random cell that is not a field
+	bool placed = false;
+	while (!placed)
+	{
+		repast::Point<int> cell(migXGen->next(), migYGen->next());
+		Location* loc = locationSpace->getObjectAt(cell);
+		if (loc->getState() != 2)          // 2 = field
+		{
+			householdSpace->moveTo(id, cell);
+			loc->setState(1);              // 1 = household
+			placed = true;
+		}
+	}
+
+	return fieldSearch(newcomer);   // existing rule (removes agent if no field found)
+}
+
+void AnasaziModel::migrationStep()
+{
+	double R = 0.0, p = 0.0;
+	int arrivals = 0, settled = 0;
+
+	if (context.size() > 0)
+	{
+		R = calculateReputation();               // before anyone arrives
+		p = migrationProbability(R);
+
+		for (int k = 0; k < param.migMax; k++)   // each potential migrant
+		{
+			if (migDrawGen->next() <= p)        // u_k(t) <= P_mig(t)
+			{
+				arrivals++;
+				if (addNewcomer()) settled++;
+			}
+		}
+	}
+
+	migOut << year << "," << R << "," << p << "," << arrivals << "," << settled << std::endl;
 }
