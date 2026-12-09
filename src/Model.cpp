@@ -219,7 +219,7 @@ void AnasaziModel::doPerTick()
 	writeOutputToFile();
 	year++;
 	updateHouseholdProperties();
-	migrationstep();
+	migrationStep();
 }
 
 void AnasaziModel::initSchedule(repast::ScheduleRunner& runner)
@@ -817,13 +817,13 @@ double AnasaziModel::calculateReputation()
 	std::vector<Household*> agents;
 	context.selectAgents(repast::SharedContext<Household>::LOCAL, N, agents);
 
-	int postive = 0;
+	int positive = 0;
 	for (std::vector<Household*>::iterator it = agents.begin(); it != agents.end(); ++it)
 	{
 		if ((*it)->speaksPositively(param.migBuffer, param.migMaxWitnessed))
 			positive++;
 	}
-	return (double)postive/N 					// Share reporting 1
+	return (double)positive / N; 					// Share reporting 1
 }
 
 double AnasaziModel::migrationProbability(double R)
