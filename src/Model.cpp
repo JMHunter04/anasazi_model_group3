@@ -600,13 +600,13 @@ void AnasaziModel::updateHouseholdProperties()
 			    pow(houseLocation[1] - neighbourLocation[1], 2)
 			);
 			
-			double proximity = sqrt(2 * pow(param.communityRange, 2)) - distance;
+			double neighbourProximity = sqrt(2 * pow(param.communityRange, 2)) - distance;
 			
-			proximityScore += proximity;
+			proximityScore += neighbourProximity;
 		}
 		
 		
-		double communityPenalty = (proximityScore - communityBaseline)*penaltyStrength;
+		double communityPenalty = (proximityScore - param.communityBaseline)*param.penaltyStrength;
 		household->setDeathAge(currentDeathAge + communityPenalty);
 		
 		
@@ -827,7 +827,7 @@ bool AnasaziModel::relocateHousehold(Household* household)
 				double minDistance = *std::min_element(distances.begin(), distances.end());
 
 				communityMembers.clear();
-				moore2DQuery.query(point1, communityRange, true, communityMembers);	//search for households within the community range of the candidate
+				moore2DQuery.query(point1, param.communityRange, true, communityMembers);	//search for households within the community range of the candidate
 				
 				double communityScore = 0;
 				for (std::vector<Location*>::iterator it3 = communityMembers.begin(); it3 != communityMembers.end(); ++it3)
@@ -841,13 +841,13 @@ bool AnasaziModel::relocateHousehold(Household* household)
 					    continue;
 					}
 					locationSpace->getLocation((&**it3)->getId(), point3);
-					double proximityScore = sqrt(2*pow(communityRange, 2)) - sqrt(pow((point1[0]-point3[0]), 2) + pow((point1[1]-point3[1]), 2));
+					double proximityScore = sqrt(2*pow(param.communityRange, 2)) - sqrt(pow((point1[0]-point3[0]), 2) + pow((point1[1]-point3[1]), 2));
 					communityScore = communityScore + proximityScore;	//cumulatively add proximity scores into total
 				}
-				candidateScores.push_back(communityWeight*communityScore - waterWeight*minDistance);
+				candidateScores.push_back(param.communityWeight*communityScore - param.waterWeight*minDistance);
 			}
 
-			// Select the household location with the closest water source
+			// Select the household location with the best cadidate score
 			int bestCandidateIndex = std::max_element(candidateScores.begin(), candidateScores.end()) - candidateScores.begin();
 			std::vector<int> futureHouseIntLocation;
 			locationSpace->getLocation(suitableHouseholdLocations[bestCandidateIndex]->getId(),futureHouseIntLocation);
