@@ -1,0 +1,16 @@
+feature,name,type,min,max,default,reason
+Tension,tension.constant,float,0.0,0.5,0.2,Sets how strongly witnessed deaths raise food needs
+Tension,death.radius,int,1,5,2,Number of cells over which a death or departure is witnessed
+Tension,death.decay,float,0.0,0.5,0.1,How quickly households forget witnessed deaths each year
+Tension,age.death.val,float,0.0,1.0,0.1,Weight of a natural (old age) death
+Tension,leave.val,float,0.0,2.0,1.0,Weight of a household leaving the valley
+Community,community.range,int,50,400,200,Radius used to count neighbours
+Community,community.weight,float,0.0,2.0,1.0,Weight of neighbours when choosing a new cell
+Community,water.weight,float,0.0,2.0,1.0,Weight of water distance when choosing a new cell
+Community,community.baseline,float,0.0,100.0,50.0,Community score at which reward turns to penalty
+Community,penalty.strength,float,0.0,0.05,0.01,Size of the yearly lifespan change
+Migration,migration.beta0,float,-8.0,-2.0,-5.0,Logit intercept: migration chance at zero reputation
+Migration,migration.beta1,float,4.0,16.0,10.0,Logit slope: how strongly reputation drives migration
+Migration,migration.max.migrants,int,5,25,15,Maximum potential migrants per year
+Migration,migration.buffer,int,500,1500,1000,Stored maize needed for a positive report
+Migration,migration.max.witnessed,float,0.5,3.0,1.5,Witnessed deaths above which a household reports negatively
