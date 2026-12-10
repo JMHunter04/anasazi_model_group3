@@ -83,6 +83,8 @@ AnasaziModel::AnasaziModel(std::string propsFile, int argc, char** argv, boost::
 	param.maxDistance = repast::strToInt(props->getProperty("max.distance"));
 	param.communityRange = repast::strToInt(props->getProperty("community.range"));
 	param.communityWeight = repast::strToInt(props->getProperty("community.weight"));
+	param.communityBaseline = repast::strToInt(props->getProperty("community.baseline"));
+	param.penaltyStrength = repast::strToInt(props->getProperty("penalty.strength"));
 	param.waterWeight = repast::strToInt(props->getProperty("water.weight"));
 	param.initMinCorn = repast::strToInt(props->getProperty("initial.min.corn"));
 	param.initMaxCorn = repast::strToInt(props->getProperty("initial.max.corn"));
