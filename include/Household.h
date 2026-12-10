@@ -25,12 +25,16 @@ public:
 
 	/* Getters specific to this kind of Agent */
 	Location* getAssignedField(){return assignedField; }
+	double getDeathAge() const { return deathAge; }
 	int splitMaizeStored(int percentage);
 	bool checkMaize(int needs);
 	bool death();
 	bool fission(int minFissionAge, int maxFissionAge, double gen, double fProb);
 	void nextYear(int needs);
 	void chooseField(Location* Field);
+
+	/* Setters */
+	void setDeathAge(double newDeathAge) { deathAge = newDeathAge; }
 };
 
 #endif
