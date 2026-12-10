@@ -565,6 +565,10 @@ void AnasaziModel::updateHouseholdProperties()
     while(it != agents.end()) {
         Household* household;
         household = (*it);
+		
+		//update death age
+		
+		
         if(household->death())
         {
             removeHousehold(household);
