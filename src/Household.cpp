@@ -5,7 +5,7 @@
 #include <stdio.h>
 #include "repast_hpc/Random.h"
 
-Household::Household(repast::AgentId id, int a, int deAge, int mStorage)
+Household::Household(repast::AgentId id, int a, double deAge, int mStorage)
 {
 	householdId = id;
 	age = a;
