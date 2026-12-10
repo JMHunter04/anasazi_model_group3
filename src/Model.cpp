@@ -82,10 +82,10 @@ AnasaziModel::AnasaziModel(std::string propsFile, int argc, char** argv, boost::
 	param.maxDeathAge = repast::strToInt(props->getProperty("max.death.age"));
 	param.maxDistance = repast::strToInt(props->getProperty("max.distance"));
 	param.communityRange = repast::strToInt(props->getProperty("community.range"));
-	param.communityWeight = repast::strToInt(props->getProperty("community.weight"));
-	param.communityBaseline = repast::strToInt(props->getProperty("community.baseline"));
-	param.penaltyStrength = repast::strToInt(props->getProperty("penalty.strength"));
-	param.waterWeight = repast::strToInt(props->getProperty("water.weight"));
+	param.communityWeight = repast::strToDouble(props->getProperty("community.weight"));
+	param.communityBaseline = repast::strToDouble(props->getProperty("community.baseline"));
+	param.penaltyStrength = repast::strToDouble(props->getProperty("penalty.strength"));
+	param.waterWeight = repast::strToDouble(props->getProperty("water.weight"));
 	param.initMinCorn = repast::strToInt(props->getProperty("initial.min.corn"));
 	param.initMaxCorn = repast::strToInt(props->getProperty("initial.max.corn"));
 
@@ -98,7 +98,7 @@ AnasaziModel::AnasaziModel(std::string propsFile, int argc, char** argv, boost::
 	year = param.startYear;
 	stopAt = param.endYear - param.startYear + 1;
 	fissionGen = new repast::DoubleUniformGenerator(repast::Random::instance()->createUniDoubleGenerator(0,1));
-	deathAgeGen = new repast::DoubleUniformGenerator(repast::Random::instance()->createUniIntGenerator(param.minDeathAge,param.maxDeathAge));
+	deathAgeGen = new repast::DoubleUniformGenerator(repast::Random::instance()->createUniDoubleGenerator(param.minDeathAge,param.maxDeathAge));
 	yieldGen = new repast::NormalGenerator(repast::Random::instance()->createNormalGenerator(0,param.annualVariance));
 	soilGen = new repast::NormalGenerator(repast::Random::instance()->createNormalGenerator(0,param.spatialVariance));
 	initAgeGen = new repast::IntUniformGenerator(repast::Random::instance()->createUniIntGenerator(0,param.minDeathAge));
@@ -567,8 +567,47 @@ void AnasaziModel::updateHouseholdProperties()
     while(it != agents.end()) {
         Household* household;
         household = (*it);
+
+		//community penalty calculation
+		double currentDeathAge = household->getDeathAge();
+
+		std::vector<int> houseLocation;
+		householdSpace->getLocation(household->getId(), houseLocation);
+		std::vector<Location*> communityMembers;
+		repast::Moore2DGridQuery<Location> moore2DQuery(locationSpace);
+
+		moore2DQuery.query(houseLocation, param.communityRange, true, communityMembers);
+
+		double proximityScore = 0;
+
+		for (std::vector<Location*>::iterator it = communityMembers.begin();
+		     it != communityMembers.end(); ++it)
+		{
+		    Location* neighbour = *it;
 		
-		//update death age
+		    if (neighbour->getState() != 1)
+		        continue;
+		
+		    // Exclude the household itself
+		    if (neighbour->getId() == household->getId())
+		        continue;
+		
+		    std::vector<int> neighbourLocation;
+			locationSpace->getLocation(neighbour->getId(), neighbourLocation);
+			
+			double distance = sqrt(
+			    pow(houseLocation[0] - neighbourLocation[0], 2) +
+			    pow(houseLocation[1] - neighbourLocation[1], 2)
+			);
+			
+			double proximity = sqrt(2 * pow(param.communityRange, 2)) - distance;
+			
+			proximityScore += proximity;
+		}
+		
+		
+		double communityPenalty = (proximityScore - communityBaseline)*penaltyStrength;
+		household->setDeathAge(currentDeathAge + communityPenalty);
 		
 		
         if(household->death())
