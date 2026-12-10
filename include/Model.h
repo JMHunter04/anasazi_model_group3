@@ -17,14 +17,26 @@
 class AnasaziModel{
 private:
 	int year;
+	int metricYear;
 	int stopAt;
 	int boardSizeX, boardSizeY, procX, procY, bufferSize;
 	int randomSeed;
 	int houseID = 0;
+	double calculateReputation();
+	double migrationProbability(double R);
+	bool addNewcomer();
+	void migrationStep();
+	void radiusDeath(Household* household, double value);
 
 	std::ofstream out;
 
 	std::ofstream migOut; // Migration.csv
+	std::ofstream communityOut;
+	std::ofstream housingOut;
+	std::ofstream tensionOut;
+	std::ofstream reportsOut;
+	std::ofstream deathsOut;
+	void recordNaturalDeath(const Household& household, const char* phase);
 	struct Parameters
 	{
 		int startYear;
@@ -37,6 +49,11 @@ private:
 		int minDeathAge;
 		int maxDeathAge;
 		int maxDistance;
+		double communityRange;
+		double communityWeight;
+		double waterWeight;
+		double communityBaseline;
+		double penaltyStrength;
 		int initMinCorn;
 		int initMaxCorn;
 		double annualVariance;
@@ -95,7 +112,7 @@ private:
 	repast::SharedDiscreteSpace<Household, repast::StrictBorders, repast::SimpleAdder<Household> >* householdSpace;
 	repast::SharedDiscreteSpace<Location, repast::StrictBorders, repast::SimpleAdder<Location> >* locationSpace;
 	repast::DoubleUniformGenerator* fissionGen;// = repast::Random::instance()->createUniDoubleGenerator(0,1);
-	repast::IntUniformGenerator* deathAgeGen;// = repast::Random::instance()->createNormalGenerator(25,5);
+	repast::DoubleUniformGenerator* deathAgeGen;// = repast::Random::instance()->createNormalGenerator(25,5);
 	repast::NormalGenerator* yieldGen;// = repast::Random::instance()->createNormalGenerator(0,sqrt(0.1));
 	repast::NormalGenerator* soilGen;// = repast::Random::instance()->createNormalGenerator(0,sqrt(0.1));
 	repast::IntUniformGenerator* initAgeGen;// = repast::Random::instance()->createUniIntGenerator(0,29);
