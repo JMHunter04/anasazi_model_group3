@@ -16,6 +16,8 @@ Household::Household(repast::AgentId id, int a, int deAge, int mStorage, float t
 	deathAge = deAge;
 	maizeStorage = mStorage;
 	assignedField = NULL;
+	currentHarvest = -1;   // no harvest yet
+	lastHarvest = -1;      // so the household cannot report in its first year
 	deathsWitnessed = deaths;
 	needs = 800; //hardcode rn, initialise only
 	tensionFactor = tFact;
@@ -34,7 +36,7 @@ void Household::writeOutputToFile(int year)
 	out << year << "," <<  householdId.id() << "," << deathsWitnessed << "," << needs << "," << maizeStorage << "," << age << "," << deathAge <<std::endl;
 }
 
-int Household::splitMaizeStored(int percentage)
+int Household::splitMaizeStored(double percentage)
 {
 	int maizeEndowment;
 	maizeEndowment = maizeStorage * percentage;
@@ -78,10 +80,13 @@ bool Household::fission(int minFissionAge, int maxFissionAge, double gen, double
 	}
 }
 
-void Household::nextYear(float needs)
+void Household::nextYear(float needs, int maxStorage)
 {
 	age++;
-	maizeStorage = assignedField->getExpectedYield() + maizeStorage - needs;
+	lastHarvest = currentHarvest;                              // this year's becomes last year's
+	currentHarvest = assignedField->getExpectedYield();        // new harvest
+	maizeStorage = currentHarvest + maizeStorage - needs;      // harvest in, 800 kg eaten
+	if (maizeStorage > maxStorage) maizeStorage = maxStorage;  // storage cap
 }
 
 void Household::chooseField(Location* Field)
@@ -95,6 +100,13 @@ void Household::chooseField(Location* Field)
 	assignedField = Field;
 }
 
+bool Household::speaksPositively(int buffer, double wMax) const
+{
+	if (lastHarvest < 0) return false;            // first year: nothing to compare
+	return (currentHarvest >= lastHarvest)        // H_i(t) >= H_i(t-1)
+		&& (maizeStorage >= buffer)               // S_i(t) >= B
+		&& (deathsWitnessed < wMax);              // W_i(t) < w_max
+}
 void Household::witnessDeath(double val)
 {
 	if(deathsWitnessed <100){

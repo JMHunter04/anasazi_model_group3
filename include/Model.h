@@ -23,6 +23,8 @@ private:
 	int houseID = 0;
 
 	std::ofstream out;
+
+	std::ofstream migOut; // Migration.csv
 	struct Parameters
 	{
 		int startYear;
@@ -42,6 +44,13 @@ private:
 		double fertilityProbability;
 		double harvestAdjustment;
 		double maizeStorageRatio;
+		int migBuffer;          // B
+		double migMaxWitnessed; // w_max
+		double migBeta0;        // beta_0
+		double migBeta1;        // beta_1
+		int migMax;             // M_max
+		int migMinAge, migMaxAge;       // a_k range
+		int migMinMaize, migMaxMaize;   // S_k range
 
 		double tensionConstant;
 		int deathRad;
@@ -93,6 +102,13 @@ private:
 	repast::IntUniformGenerator* initMaizeGen;// = repast::Random::instance()->createUniIntGenerator(1000,1600);
 	repast::DoubleUniformGenerator* initTensionGen;// = ?
 
+	repast::DoubleUniformGenerator* migDrawGen;   // u_k(t) ~ U(0,1)
+	repast::IntUniformGenerator* migAgeGen;       // a_k
+	repast::IntUniformGenerator* migMaizeGen;     // S_k
+	repast::IntUniformGenerator* migXGen;         // arrival cell x
+	repast::IntUniformGenerator* migYGen;         // arrival cell y
+
+
 public:
 	AnasaziModel(std::string propsFile, int argc, char** argv, boost::mpi::communicator* comm);
 	~AnasaziModel();
@@ -112,8 +128,6 @@ public:
 	bool fieldSearch(Household* household);
 	void removeHousehold(Household* household);
 	bool relocateHousehold(Household* household);
-	float checkDeath(Household* household);
-	void radiusDeath(Household* household, double val);
 };
 
 #endif

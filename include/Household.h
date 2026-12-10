@@ -22,6 +22,11 @@ private:
 
 	std::ofstream out;
 
+	// Migration Feature
+	int currentHarvest; // H_i(t)
+	int lastHarvest; // H_i(t-1)
+	double deathsWitnessed = 0.0;   // W_i(t): PLACEHOLDER until tension is merged
+
 public:
 	Household(repast::AgentId id,int a, int deathAge, int mStorage, float tFact, float deaths);
 	~Household();
@@ -32,11 +37,13 @@ public:
 
 	/* Getters specific to this kind of Agent */
 	Location* getAssignedField(){return assignedField; }
-	int splitMaizeStored(int percentage);
+	int getMaizeStorage() const { return maizeStorage; }
+	int splitMaizeStored(double percentage);
 	bool checkMaize(float needs);
 	bool death();
 	bool fission(int minFissionAge, int maxFissionAge, double gen, double fProb);
-	void nextYear(float needs);
+	void nextYear(floads needs, int maxStorage);
+	bool speaksPositively(int buffer, double wMax) const;
 	void chooseField(Location* Field);
 	void witnessDeath(double val);
 	void grieve(float deathDecay);

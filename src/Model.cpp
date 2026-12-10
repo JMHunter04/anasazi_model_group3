@@ -95,6 +95,28 @@ AnasaziModel::AnasaziModel(std::string propsFile, int argc, char** argv, boost::
 	param.ageDeathVal = repast::strToDouble(props->getProperty("age.death.val"));
 	param.leaveVal = repast::strToDouble(props->getProperty("leave.val"));
 
+
+	param.migBuffer       = repast::strToInt(props->getProperty("migration.buffer"));
+	param.migMaxWitnessed = repast::strToDouble(props->getProperty("migration.max.witnessed"));
+	param.migBeta0        = repast::strToDouble(props->getProperty("migration.beta0"));
+	param.migBeta1        = repast::strToDouble(props->getProperty("migration.beta1"));
+	param.migMax          = repast::strToInt(props->getProperty("migration.max.migrants"));
+	param.migMinAge       = repast::strToInt(props->getProperty("migration.min.age"));
+	param.migMaxAge       = repast::strToInt(props->getProperty("migration.max.age"));
+	param.migMinMaize     = repast::strToInt(props->getProperty("migration.min.maize"));
+	param.migMaxMaize     = repast::strToInt(props->getProperty("migration.max.maize"));
+
+
+	param.migBuffer       = repast::strToInt(props->getProperty("migration.buffer"));
+	param.migMaxWitnessed = repast::strToDouble(props->getProperty("migration.max.witnessed"));
+	param.migBeta0        = repast::strToDouble(props->getProperty("migration.beta0"));
+	param.migBeta1        = repast::strToDouble(props->getProperty("migration.beta1"));
+	param.migMax          = repast::strToInt(props->getProperty("migration.max.migrants"));
+	param.migMinAge       = repast::strToInt(props->getProperty("migration.min.age"));
+	param.migMaxAge       = repast::strToInt(props->getProperty("migration.max.age"));
+	param.migMinMaize     = repast::strToInt(props->getProperty("migration.min.maize"));
+	param.migMaxMaize     = repast::strToInt(props->getProperty("migration.max.maize"));
+
 	year = param.startYear;
 	stopAt = param.endYear - param.startYear + 1;
 
@@ -106,18 +128,23 @@ AnasaziModel::AnasaziModel(std::string propsFile, int argc, char** argv, boost::
 	soilGen = new repast::NormalGenerator(repast::Random::instance()->createNormalGenerator(0,param.spatialVariance));
 	initAgeGen = new repast::IntUniformGenerator(repast::Random::instance()->createUniIntGenerator(0,param.minDeathAge));
 	initMaizeGen = new repast::IntUniformGenerator(repast::Random::instance()->createUniIntGenerator(param.initMinCorn,param.initMaxCorn));
+
+	migDrawGen  = new repast::DoubleUniformGenerator(repast::Random::instance()->createUniDoubleGenerator(0,1));
+	migAgeGen   = new repast::IntUniformGenerator(repast::Random::instance()->createUniIntGenerator(param.migMinAge,param.migMaxAge));
+	migMaizeGen = new repast::IntUniformGenerator(repast::Random::instance()->createUniIntGenerator(param.migMinMaize,param.migMaxMaize));
+	migXGen     = new repast::IntUniformGenerator(repast::Random::instance()->createUniIntGenerator(0,boardSizeX-1));
+	migYGen     = new repast::IntUniformGenerator(repast::Random::instance()->createUniIntGenerator(0,boardSizeY-1));
 	initTensionGen = new repast::DoubleUniformGenerator(repast::Random::instance()->createUniDoubleGenerator(0.5, 1));
 	string resultFile = props->getProperty("result.file");
 	out.open(resultFile);
 	out << "Year,Number-of-Households" << endl;
-
-	float needs = param.householdBaseNeed;
 }
 
 AnasaziModel::~AnasaziModel()
 {
 	delete props;
 	out.close();
+	migOut.close();
 }
 
 void AnasaziModel::initAgents()
@@ -207,6 +234,7 @@ void AnasaziModel::doPerTick()
 	writeOutputToFile();
 	year++;
 	updateHouseholdProperties();
+	migrationStep();
 }
 
 void AnasaziModel::initSchedule(repast::ScheduleRunner& runner)
@@ -611,7 +639,7 @@ void AnasaziModel::updateHouseholdProperties()
             }
             if(fieldFound)
             {
-                household->nextYear(needs);
+                household->nextYear(param.householdNeed);
             }
             
         }
@@ -810,71 +838,80 @@ bool AnasaziModel::relocateHousehold(Household* household)
 		}
 }
 
-/*
-float AnasaziModel::checkDeath(Household* household)
+double AnasaziModel::calculateReputation()
 {
-     if (household == nullptr || householdSpace == nullptr || locationSpace == nullptr)
-    {
-        return 0.0f;
-    } 
-    std::vector<int> houseIntLocation;
-    householdSpace->getLocation(household->getId(), houseIntLocation);
-    
-     if (houseIntLocation.empty())
-    {
-        return 0.0f;
-    } 
+	int N = context.size();
+	if (N < 1) return 0.0;						// Empty Valley (R = 0)
 
-    repast::Point<int> center(houseIntLocation);
+	std::vector<Household*> agents;
+	context.selectAgents(repast::SharedContext<Household>::LOCAL, N, agents);
 
-    std::vector<Location*> neighbouringLocations;
-    std::vector<Location*> checkedLocations;
-    repast::Moore2DGridQuery<Location> moore2DQuery(locationSpace);
-
-    int maxRangeX = std::max(std::abs(houseIntLocation[0] - boardSizeX), houseIntLocation[0]);
-    int maxRangeY = std::max(std::abs(houseIntLocation[1] - boardSizeY), houseIntLocation[1]);
-    int maxRange = std::max(maxRangeX, maxRangeY);
-
-    int range = 1;
-    int totalDeathsWitnessed = 0;
-
-    while(range <= maxRange)
-    {
-        neighbouringLocations.clear();
-        moore2DQuery.query(houseIntLocation, 1, false, neighbouringLocations);
-
-        for (auto it = neighbouringLocations.begin(); it != neighbouringLocations.end(); ++it)
-        {
-            Location* tempLoc = *it; 
-            if (tempLoc == nullptr) 
-            {
-                continue;
-            }
-
-            if (std::find(checkedLocations.begin(), checkedLocations.end(), tempLoc) != checkedLocations.end())
-            {
-                continue;
-            }
-            checkedLocations.push_back(tempLoc);
-
-            if(tempLoc->getDeath() == 1)
-            {
-                totalDeathsWitnessed++;
-            }
-        }
-        
-        range++; 
-    }
-
-    for(int i = 0; i < totalDeathsWitnessed; ++i)
-    {
-        household->witnessDeath();
-    }
-
-    float needs = household->calculateNeeds(param.householdBaseNeed, param.tensionConstant);
-    return needs;
+	int positive = 0;
+	for (std::vector<Household*>::iterator it = agents.begin(); it != agents.end(); ++it)
+	{
+		if ((*it)->speaksPositively(param.migBuffer, param.migMaxWitnessed))
+			positive++;
+	}
+	return (double)positive / N; 					// Share reporting 1
 }
-*/
+
+double AnasaziModel::migrationProbability(double R)
+{
+	return 1.0 / (1.0 + exp(-(param.migBeta0 + param.migBeta1 * R)));
+}
+
+bool AnasaziModel::addNewcomer()
+{
+	int rank = repast::RepastProcess::instance()->rank();
+	repast::AgentId id(houseID, rank, 2);
+	houseID++;
+
+	int age      = migAgeGen->next();     // a_k
+	int deathAge = deathAgeGen->next();   // d_k (same range as everyone)
+	int maize    = migMaizeGen->next();   // S_k
+
+	Household* newcomer = new Household(id, age, deathAge, maize);
+	context.addAgent(newcomer);
+
+	// L_k^0: random cell that is not a field
+	bool placed = false;
+	while (!placed)
+	{
+		repast::Point<int> cell(migXGen->next(), migYGen->next());
+		Location* loc = locationSpace->getObjectAt(cell);
+		if (loc->getState() != 2)          // 2 = field
+		{
+			householdSpace->moveTo(id, cell);
+			loc->setState(1);              // 1 = household
+			placed = true;
+		}
+	}
+
+	return fieldSearch(newcomer);   // existing rule (removes agent if no field found)
+}
+
+void AnasaziModel::migrationStep()
+{
+	double R = 0.0, p = 0.0;
+	int arrivals = 0, settled = 0;
+
+	if (context.size() > 0)
+	{
+		R = calculateReputation();               // before anyone arrives
+		p = migrationProbability(R);
+
+		for (int k = 0; k < param.migMax; k++)   // each potential migrant
+		{
+			if (migDrawGen->next() <= p)        // u_k(t) <= P_mig(t)
+			{
+				arrivals++;
+				if (addNewcomer()) settled++;
+			}
+		}
+	}
+
+	migOut << year << "," << R << "," << p << "," << arrivals << "," << settled << std::endl;
+}
 
 void AnasaziModel::radiusDeath(Household* household, double value)
 {

@@ -31,3 +31,15 @@ age.death.val = 0.1
 leave.val = 1
 
 result.file = NumberOfHousehold.csv
+
+# ---- Migration feature (illustrative values, to be calibrated) ----
+migration.buffer = 1000
+migration.max.witnessed = 1.5
+migration.beta0 = -5
+migration.beta1 = 10
+migration.max.migrants = 15
+migration.min.age = 18
+migration.max.age = 29
+migration.min.maize = 300
+migration.max.maize = 1600
+migration.result.file = Migration.csv
