@@ -81,6 +81,9 @@ AnasaziModel::AnasaziModel(std::string propsFile, int argc, char** argv, boost::
 	param.minDeathAge = repast::strToInt(props->getProperty("min.death.age"));
 	param.maxDeathAge = repast::strToInt(props->getProperty("max.death.age"));
 	param.maxDistance = repast::strToInt(props->getProperty("max.distance"));
+	param.communityRange = repast::strToInt(props->getProperty("community.range"));
+	param.communityWeight = repast::strToInt(props->getProperty("community.weight"));
+	param.waterWeight = repast::strToInt(props->getProperty("water.weight"));
 	param.initMinCorn = repast::strToInt(props->getProperty("initial.min.corn"));
 	param.initMaxCorn = repast::strToInt(props->getProperty("initial.max.corn"));
 
@@ -759,27 +762,50 @@ bool AnasaziModel::relocateHousehold(Household* household)
 			householdSpace->moveTo(household->getId(),repast::Point<int>(futureHouseIntLocation));
 			return true;
 		}
-		else
+		else	//if multiple candidates available
 		{
-			std::vector<int> point1, point2;
-			std::vector<double> minDistances;
-			for (std::vector<Location*>::iterator it1 = suitableHouseholdLocations.begin(); it1 != suitableHouseholdLocations.end(); ++it1)
+			std::vector<int> point1, point2, point3;
+			//std::vector<double> minDistances;
+			std::vector<Location*> communityMembers;
+			std::vector<double> candidateScores;
+			for (std::vector<Location*>::iterator it1 = suitableHouseholdLocations.begin(); it1 != suitableHouseholdLocations.end(); ++it1)	//repeats for all candidates
 			{
 				locationSpace->getLocation((&**it1)->getId(), point1);
 				std::vector<double> distances;
-				for (std::vector<Location*>::iterator it2 = waterSources.begin(); it2 != waterSources.end(); ++it2)
+				for (std::vector<Location*>::iterator it2 = waterSources.begin(); it2 != waterSources.end(); ++it2)	//get proximity to water
 				{
 					locationSpace->getLocation((&**it2)->getId(), point2);
 					double distance = sqrt(pow((point1[0]-point2[0]), 2) + pow((point1[1]-point2[1]), 2));
 					distances.push_back(distance);
 				}
-				minDistances.push_back(*std::min_element(distances.begin(), distances.end()));
+				//minDistances.push_back(*std::min_element(distances.begin(), distances.end()));
+				double minDistance = *std::min_element(distances.begin(), distances.end());
+
+				communityMembers.clear();
+				moore2DQuery.query(point1, communityRange, true, communityMembers);	//search for households within the community range of the candidate
+				
+				double communityScore = 0;
+				for (std::vector<Location*>::iterator it3 = communityMembers.begin(); it3 != communityMembers.end(); ++it3)
+				{
+				    if ((&**it3)->getState() != 1)	//exclude non-household squares
+				    {
+				        continue;
+				    }
+					if ((&**it3)->getId() == household->getId())	//exclude the household being moved
+					{
+					    continue;
+					}
+					locationSpace->getLocation((&**it3)->getId(), point3);
+					double proximityScore = sqrt(2*pow(communityRange, 2)) - sqrt(pow((point1[0]-point3[0]), 2) + pow((point1[1]-point3[1]), 2));
+					communityScore = communityScore + proximityScore;	//cumulatively add proximity scores into total
+				}
+				candidateScores.push_back(communityWeight*communityScore - waterWeight*minDistance);
 			}
 
 			// Select the household location with the closest water source
-			int minElementIndex = std::min_element(minDistances.begin(), minDistances.end()) - minDistances.begin();
+			int bestCandidateIndex = std::max_element(candidateScores.begin(), candidateScores.end()) - candidateScores.begin();
 			std::vector<int> futureHouseIntLocation;
-			locationSpace->getLocation(suitableHouseholdLocations[minElementIndex]->getId(),futureHouseIntLocation);
+			locationSpace->getLocation(suitableHouseholdLocations[bestCandidateIndex]->getId(),futureHouseIntLocation);
 			householdSpace->moveTo(household->getId(),repast::Point<int>(futureHouseIntLocation));
 			return true;
 		}
