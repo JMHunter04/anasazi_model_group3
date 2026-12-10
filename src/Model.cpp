@@ -81,6 +81,11 @@ AnasaziModel::AnasaziModel(std::string propsFile, int argc, char** argv, boost::
 	param.minDeathAge = repast::strToInt(props->getProperty("min.death.age"));
 	param.maxDeathAge = repast::strToInt(props->getProperty("max.death.age"));
 	param.maxDistance = repast::strToInt(props->getProperty("max.distance"));
+	param.communityRange = repast::strToInt(props->getProperty("community.range"));
+	param.communityWeight = repast::strToDouble(props->getProperty("community.weight"));
+	param.communityBaseline = repast::strToDouble(props->getProperty("community.baseline"));
+	param.penaltyStrength = repast::strToDouble(props->getProperty("penalty.strength"));
+	param.waterWeight = repast::strToDouble(props->getProperty("water.weight"));
 	param.initMinCorn = repast::strToInt(props->getProperty("initial.min.corn"));
 	param.initMaxCorn = repast::strToInt(props->getProperty("initial.max.corn"));
 
@@ -123,7 +128,7 @@ AnasaziModel::AnasaziModel(std::string propsFile, int argc, char** argv, boost::
 	//repast::Random* randomSource = repast::Random::instance(); // ???
 
 	fissionGen = new repast::DoubleUniformGenerator(repast::Random::instance()->createUniDoubleGenerator(0,1));
-	deathAgeGen = new repast::IntUniformGenerator(repast::Random::instance()->createUniIntGenerator(param.minDeathAge,param.maxDeathAge));
+	deathAgeGen = new repast::DoubleUniformGenerator(repast::Random::instance()->createUniDoubleGenerator(param.minDeathAge,param.maxDeathAge));
 	yieldGen = new repast::NormalGenerator(repast::Random::instance()->createNormalGenerator(0,param.annualVariance));
 	soilGen = new repast::NormalGenerator(repast::Random::instance()->createNormalGenerator(0,param.spatialVariance));
 	initAgeGen = new repast::IntUniformGenerator(repast::Random::instance()->createUniIntGenerator(0,param.minDeathAge));
@@ -602,6 +607,49 @@ void AnasaziModel::updateHouseholdProperties()
         Household* household;
         household = (*it);
 		household->writeOutputToFile(year);
+
+		//community penalty calculation
+		double currentDeathAge = household->getDeathAge();
+
+		std::vector<int> houseLocation;
+		householdSpace->getLocation(household->getId(), houseLocation);
+		std::vector<Location*> communityMembers;
+		repast::Moore2DGridQuery<Location> moore2DQuery(locationSpace);
+
+		moore2DQuery.query(houseLocation, param.communityRange, true, communityMembers);
+
+		double proximityScore = 0;
+
+		for (std::vector<Location*>::iterator it = communityMembers.begin();
+		     it != communityMembers.end(); ++it)
+		{
+		    Location* neighbour = *it;
+		
+		    if (neighbour->getState() != 1)
+		        continue;
+		
+		    // Exclude the household itself
+		    if (neighbour->getId() == household->getId())
+		        continue;
+		
+		    std::vector<int> neighbourLocation;
+			locationSpace->getLocation(neighbour->getId(), neighbourLocation);
+			
+			double distance = sqrt(
+			    pow(houseLocation[0] - neighbourLocation[0], 2) +
+			    pow(houseLocation[1] - neighbourLocation[1], 2)
+			);
+			
+			double neighbourProximity = sqrt(2 * pow(param.communityRange, 2)) - distance;
+			
+			proximityScore += neighbourProximity;
+		}
+		
+		
+		double communityPenalty = (proximityScore - param.communityBaseline)*param.penaltyStrength;
+		household->setDeathAge(currentDeathAge + communityPenalty);
+		
+		
         if(household->death()) 
         {
 			radiusDeath(household, param.ageDeathVal); //old age only
@@ -639,7 +687,8 @@ void AnasaziModel::updateHouseholdProperties()
             }
             if(fieldFound)
             {
-                household->nextYear(param.householdNeed);
+                float needs = household->calculateNeeds(param.householdBaseNeed, param.tensionConstant);
+				household->nextYear(needs, param.maxStorage);
             }
             
         }
@@ -812,27 +861,50 @@ bool AnasaziModel::relocateHousehold(Household* household)
 			householdSpace->moveTo(household->getId(),repast::Point<int>(futureHouseIntLocation));
 			return true;
 		}
-		else
+		else	//if multiple candidates available
 		{
-			std::vector<int> point1, point2;
-			std::vector<double> minDistances;
-			for (std::vector<Location*>::iterator it1 = suitableHouseholdLocations.begin(); it1 != suitableHouseholdLocations.end(); ++it1)
+			std::vector<int> point1, point2, point3;
+			//std::vector<double> minDistances;
+			std::vector<Location*> communityMembers;
+			std::vector<double> candidateScores;
+			for (std::vector<Location*>::iterator it1 = suitableHouseholdLocations.begin(); it1 != suitableHouseholdLocations.end(); ++it1)	//repeats for all candidates
 			{
 				locationSpace->getLocation((&**it1)->getId(), point1);
 				std::vector<double> distances;
-				for (std::vector<Location*>::iterator it2 = waterSources.begin(); it2 != waterSources.end(); ++it2)
+				for (std::vector<Location*>::iterator it2 = waterSources.begin(); it2 != waterSources.end(); ++it2)	//get proximity to water
 				{
 					locationSpace->getLocation((&**it2)->getId(), point2);
 					double distance = sqrt(pow((point1[0]-point2[0]), 2) + pow((point1[1]-point2[1]), 2));
 					distances.push_back(distance);
 				}
-				minDistances.push_back(*std::min_element(distances.begin(), distances.end()));
+				//minDistances.push_back(*std::min_element(distances.begin(), distances.end()));
+				double minDistance = *std::min_element(distances.begin(), distances.end());
+
+				communityMembers.clear();
+				moore2DQuery.query(point1, param.communityRange, true, communityMembers);	//search for households within the community range of the candidate
+				
+				double communityScore = 0;
+				for (std::vector<Location*>::iterator it3 = communityMembers.begin(); it3 != communityMembers.end(); ++it3)
+				{
+				    if ((&**it3)->getState() != 1)	//exclude non-household squares
+				    {
+				        continue;
+				    }
+					if ((&**it3)->getId() == household->getId())	//exclude the household being moved
+					{
+					    continue;
+					}
+					locationSpace->getLocation((&**it3)->getId(), point3);
+					double proximityScore = sqrt(2*pow(param.communityRange, 2)) - sqrt(pow((point1[0]-point3[0]), 2) + pow((point1[1]-point3[1]), 2));
+					communityScore = communityScore + proximityScore;	//cumulatively add proximity scores into total
+				}
+				candidateScores.push_back(param.communityWeight*communityScore - param.waterWeight*minDistance);
 			}
 
-			// Select the household location with the closest water source
-			int minElementIndex = std::min_element(minDistances.begin(), minDistances.end()) - minDistances.begin();
+			// Select the household location with the best cadidate score
+			int bestCandidateIndex = std::max_element(candidateScores.begin(), candidateScores.end()) - candidateScores.begin();
 			std::vector<int> futureHouseIntLocation;
-			locationSpace->getLocation(suitableHouseholdLocations[minElementIndex]->getId(),futureHouseIntLocation);
+			locationSpace->getLocation(suitableHouseholdLocations[bestCandidateIndex]->getId(),futureHouseIntLocation);
 			householdSpace->moveTo(household->getId(),repast::Point<int>(futureHouseIntLocation));
 			return true;
 		}
@@ -870,7 +942,8 @@ bool AnasaziModel::addNewcomer()
 	int deathAge = deathAgeGen->next();   // d_k (same range as everyone)
 	int maize    = migMaizeGen->next();   // S_k
 
-	Household* newcomer = new Household(id, age, deathAge, maize);
+	float tFact = initTensionGen->next();
+	Household* newcomer = new Household(id, age, deathAge, maize, tFact, 0);
 	context.addAgent(newcomer);
 
 	// L_k^0: random cell that is not a field

@@ -22,18 +22,18 @@ Household::Household(repast::AgentId id, int a, int deAge, int mStorage, float t
 	needs = 800; //hardcode rn, initialise only
 	tensionFactor = tFact;
 
-	out.open("Household" + std::to_string(householdId.id()));
-	out << "Year, Household_ID, Witnessed,  Needs, Storage, Age, Death_Age" << endl;
+	//out.open("Household" + std::to_string(householdId.id()));
+	//out << "Year, Household_ID, Witnessed,  Needs, Storage, Age, Death_Age" << endl;
 }
 
 Household::~Household()
 {
-	out.close();
+	//out.close();
 }
 
 void Household::writeOutputToFile(int year)
 {
-	out << year << "," <<  householdId.id() << "," << deathsWitnessed << "," << needs << "," << maizeStorage << "," << age << "," << deathAge <<std::endl;
+	//out << year << "," <<  householdId.id() << "," << deathsWitnessed << "," << needs << "," << maizeStorage << "," << age << "," << deathAge <<std::endl;
 }
 
 int Household::splitMaizeStored(double percentage)
@@ -129,7 +129,7 @@ float Household::calculateNeeds(int baseNeed, float tensionConst)
 
 		float tension = tensionConst * exp(deathsWitnessed);
 		needs = baseNeed * (1 + tension * tensionFactor);
-		std::cout << "Tension = " << tension << std::endl; //DEBUG
+		//std::cout << "Tension = " << tension << std::endl; //DEBUG
 	}
 
 	return needs;

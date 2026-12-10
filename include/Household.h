@@ -15,7 +15,7 @@ private:
 	Location* assignedField;
 	int maizeStorage;
 	int age;
-	int deathAge;
+	double deathAge;
 	float deathsWitnessed;
 	float needs;
 	float tensionFactor;
@@ -25,10 +25,9 @@ private:
 	// Migration Feature
 	int currentHarvest; // H_i(t)
 	int lastHarvest; // H_i(t-1)
-	double deathsWitnessed = 0.0;   // W_i(t): PLACEHOLDER until tension is merged
 
 public:
-	Household(repast::AgentId id,int a, int deathAge, int mStorage, float tFact, float deaths);
+	Household(repast::AgentId id, int a, int deathAge, int mStorage, float tFact, float deaths);
 	~Household();
 
 	/* Required Getters */
@@ -38,13 +37,17 @@ public:
 	/* Getters specific to this kind of Agent */
 	Location* getAssignedField(){return assignedField; }
 	int getMaizeStorage() const { return maizeStorage; }
+	double getDeathAge() const { return deathAge; }
 	int splitMaizeStored(double percentage);
 	bool checkMaize(float needs);
 	bool death();
 	bool fission(int minFissionAge, int maxFissionAge, double gen, double fProb);
-	void nextYear(floads needs, int maxStorage);
+	void nextYear(float needs, int maxStorage);
 	bool speaksPositively(int buffer, double wMax) const;
 	void chooseField(Location* Field);
+
+	/* Setters */
+	void setDeathAge(double newDeathAge) { deathAge = newDeathAge; }
 	void witnessDeath(double val);
 	void grieve(float deathDecay);
 	float calculateNeeds(int baseNeed, float tensionConst);
