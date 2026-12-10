@@ -573,6 +573,7 @@ void AnasaziModel::updateHouseholdProperties()
     while(it != agents.end()) {
         Household* household;
         household = (*it);
+		household->writeOutputToFile(year);
         if(household->death()) 
         {
 			radiusDeath(household, param.ageDeathVal); //old age only

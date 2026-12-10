@@ -24,7 +24,7 @@ fertility.prop = 0.12666
 harvest.adj = 0.54484
 new.household.ini.maize = 0.33000
 
-tension.constant = 0.1
+tension.constant = 0.2
 death.radius = 2
 death.decay = 0.1
 age.death.val = 0.1

@@ -1,11 +1,13 @@
 #ifndef HOUSEHOLD
 #define HOUSEHOLD
 
+#include <fstream>
 #include "repast_hpc/AgentId.h"
 #include "repast_hpc/SharedContext.h"
 #include "repast_hpc/SharedDiscreteSpace.h"
 #include "repast_hpc/Random.h"
 #include "Location.h"
+
 
 class Household{
 private:
@@ -17,6 +19,8 @@ private:
 	float deathsWitnessed;
 	float needs;
 	float tensionFactor;
+
+	std::ofstream out;
 
 public:
 	Household(repast::AgentId id,int a, int deathAge, int mStorage, float tFact, float deaths);
@@ -38,6 +42,9 @@ public:
 	void grieve(float deathDecay);
 	float calculateNeeds(int baseNeed, float tensionConst);
 	float getDeaths();
+
+	void writeOutputToFile(int year);
+	
 };
 
 #endif
