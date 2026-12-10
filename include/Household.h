@@ -13,10 +13,10 @@ private:
 	Location* assignedField;
 	int maizeStorage;
 	int age;
-	int deathAge;
+	double deathAge;
 
 public:
-	Household(repast::AgentId id,int a, int deathAge, int mStorage);
+	Household(repast::AgentId id,int a, double deathAge, int mStorage);
 	~Household();
 
 	/* Required Getters */
