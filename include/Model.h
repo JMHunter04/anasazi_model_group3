@@ -35,6 +35,9 @@ private:
 		int minDeathAge;
 		int maxDeathAge;
 		int maxDistance;
+		double communityRange;
+		double communityWeight;
+		double waterWeight;
 		int initMinCorn;
 		int initMaxCorn;
 		double annualVariance;
