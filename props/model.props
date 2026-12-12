@@ -28,14 +28,16 @@ spatial.variance = 0.10000
 fertility.prop = 0.12666
 harvest.adj = 0.54484
 new.household.ini.maize = 0.33000
-
-tension.constant = 0.2
-death.radius = 2
-death.decay = 0.1
-age.death.val = 0.1
-leave.val = 1
-
 result.file = NumberOfHousehold.csv
+
+# ---- Tension Feature ----
+tension.constant = 0.08         # {0,1},      0.2 default,  higher = bigger spike per leave/death (more likely that affected household will leave), 
+death.radius = 2                # {1, 5},     2 default,    higher = bigger spike per leave/death (more households can leave), 
+death.decay = 0.1               # {0.05, 1},  0.1 default,  higher = better recovery after decline
+age.death.val = 0               # {0, 0.5},   0.1 default,  higher = bigger spike per age death   - Set to 0 to turn off Age Death tension
+leave.val = 1            # {0.1, 1},   1 default,    higher = bigger spike per leave       - Set to 0 to turn off Departure tension
+
+
 
 # ---- Migration feature (illustrative values, to be calibrated) ----
 migration.buffer = 1000
