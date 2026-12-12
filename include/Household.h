@@ -36,7 +36,10 @@ public:
 
 	/* Getters specific to this kind of Agent */
 	Location* getAssignedField(){return assignedField; }
+	int getAge() const { return age; }
 	int getMaizeStorage() const { return maizeStorage; }
+	int getLastHarvest() const { return lastHarvest; }
+	int getCurrentHarvest() const { return currentHarvest; }
 	double getDeathAge() const { return deathAge; }
 	int splitMaizeStored(double percentage);
 	bool checkMaize(float needs);
