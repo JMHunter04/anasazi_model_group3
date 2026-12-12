@@ -15,10 +15,42 @@
 #include "repast_hpc/GridComponents.h"
 #include <string>
 #include <fstream>
+#include <iomanip>
+#include <limits>
+#include <stdexcept>
 #include <stdlib.h>
 #include "repast_hpc/Moore2DGridQuery.h"
 
 #include "Model.h"
+
+namespace {
+
+std::string csvStem(const std::string& filename)
+{
+    if (filename.size() >= 4 &&
+        filename.compare(filename.size() - 4, 4, ".csv") == 0)
+        return filename.substr(0, filename.size() - 4);
+
+    return filename;
+}
+
+void openMetricCsv(std::ofstream& stream,
+                   const std::string& path,
+                   const char* header)
+{
+    stream.open(path);
+
+    if (!stream)
+        throw std::runtime_error("Cannot open metric CSV: " + path);
+
+    stream.exceptions(std::ios::badbit | std::ios::failbit);
+
+    stream << std::setprecision(
+        std::numeric_limits<double>::max_digits10)
+        << header << '\n';
+}
+
+}
 
 // substracts b<T> to a<T>
 template <typename T>
@@ -123,6 +155,7 @@ AnasaziModel::AnasaziModel(std::string propsFile, int argc, char** argv, boost::
 	param.migMaxMaize     = repast::strToInt(props->getProperty("migration.max.maize"));
 
 	year = param.startYear;
+	metricYear = year;
 	stopAt = param.endYear - param.startYear + 1;
 
 	//repast::Random* randomSource = repast::Random::instance(); // ???
@@ -143,6 +176,43 @@ AnasaziModel::AnasaziModel(std::string propsFile, int argc, char** argv, boost::
 	string resultFile = props->getProperty("result.file");
 	out.open(resultFile);
 	out << "Year,Number-of-Households" << endl;
+
+	const std::string stem = csvStem(resultFile);
+	const std::string rank = comm->size() > 1
+    	? "-rank" + std::to_string(comm->rank()) : "";
+
+	const std::string migrationFile =
+	    props->getProperty("migration.result.file");
+
+	openMetricCsv(migOut,
+	    rank.empty() ? migrationFile :
+	    csvStem(migrationFile) + rank + ".csv",
+	    "Year,Reputation,MigrationProbability,Arrivals,Settled");
+
+    openMetricCsv(communityOut,
+        stem + "-community" + rank + ".csv",
+        "year,household_id,proximity_score,lifespan_adjustment,"
+        "threshold_before,threshold_after");
+
+    openMetricCsv(housingOut,
+        stem + "-housing" + rank + ".csv",
+        "year,household_id,community_score,water_distance,"
+        "housing_score");
+
+    openMetricCsv(tensionOut,
+        stem + "-tension" + rank + ".csv",
+        "year,household_id,witness_score,need_kg");
+
+    openMetricCsv(reportsOut,
+        stem + "-reports" + rank + ".csv",
+        "year,household_id,witness_score,maize_kg,"
+        "positive_report,last_harvest_kg,current_harvest_kg");
+
+    openMetricCsv(deathsOut,
+        stem + "-deaths" + rank + ".csv",
+        "year,household_id,age_at_death,phase,"
+        "death_age_threshold");
+
 }
 
 AnasaziModel::~AnasaziModel()
@@ -211,6 +281,7 @@ void AnasaziModel::initAgents()
 		Household* household = (&**local_agents_iter);
 		if(household->death())
 		{
+			recordNaturalDeath(*household, "initialization");
 			repast::AgentId id = household->getId();
 			local_agents_iter++;
 
@@ -237,9 +308,15 @@ void AnasaziModel::doPerTick()
 {
 	updateLocationProperties();
 	writeOutputToFile();
+	metricYear = year;
 	year++;
 	updateHouseholdProperties();
 	migrationStep();
+	communityOut.flush();
+	housingOut.flush();
+	tensionOut.flush();
+	reportsOut.flush();
+	deathsOut.flush();
 }
 
 void AnasaziModel::initSchedule(repast::ScheduleRunner& runner)
@@ -595,6 +672,16 @@ void  AnasaziModel::updateLocationProperties()
 	}
 }
 
+void AnasaziModel::recordNaturalDeath(
+    const Household& household, const char* phase)
+{
+    deathsOut << metricYear << ','
+              << household.getId().id() << ','
+              << household.getAge() << ','
+              << phase << ','
+              << household.getDeathAge() << '\n';
+}
+
 void AnasaziModel::updateHouseholdProperties()
 {
 	int noOfAgents = context.size();
@@ -648,10 +735,16 @@ void AnasaziModel::updateHouseholdProperties()
 		
 		double communityPenalty = (proximityScore - param.communityBaseline)*param.penaltyStrength;
 		household->setDeathAge(currentDeathAge + communityPenalty);
-		
+		communityOut << metricYear << ','
+             << household->getId().id() << ','
+             << proximityScore << ','
+             << communityPenalty << ','
+             << currentDeathAge << ','
+             << household->getDeathAge() << '\n';
 		
         if(household->death()) 
         {
+			recordNaturalDeath(*household, "annual");
 			radiusDeath(household, param.ageDeathVal); //old age only
 			removeHousehold(household); 
         }
@@ -688,7 +781,13 @@ void AnasaziModel::updateHouseholdProperties()
             if(fieldFound)
             {
                 float needs = household->calculateNeeds(param.householdBaseNeed, param.tensionConstant);
-				household->nextYear(needs, param.maxStorage);
+				
+		tensionOut << metricYear << ','
+           << household->getId().id() << ','
+           << household->getDeaths() << ','
+           << needs << '\n';
+		
+		household->nextYear(needs, param.maxStorage);
             }
             
         }
@@ -866,7 +965,13 @@ bool AnasaziModel::relocateHousehold(Household* household)
 			std::vector<int> point1, point2, point3;
 			//std::vector<double> minDistances;
 			std::vector<Location*> communityMembers;
-			std::vector<double> candidateScores;
+			struct HousingScore {
+			 double community;
+   			 double waterDistance;
+  			  double total;
+		};
+
+std::vector<HousingScore> candidateScores;
 			for (std::vector<Location*>::iterator it1 = suitableHouseholdLocations.begin(); it1 != suitableHouseholdLocations.end(); ++it1)	//repeats for all candidates
 			{
 				locationSpace->getLocation((&**it1)->getId(), point1);
@@ -898,14 +1003,38 @@ bool AnasaziModel::relocateHousehold(Household* household)
 					double proximityScore = sqrt(2*pow(param.communityRange, 2)) - sqrt(pow((point1[0]-point3[0]), 2) + pow((point1[1]-point3[1]), 2));
 					communityScore = communityScore + proximityScore;	//cumulatively add proximity scores into total
 				}
-				candidateScores.push_back(param.communityWeight*communityScore - param.waterWeight*minDistance);
-			}
+				//candidateScores.push_back(param.communityWeight*communityScore - param.waterWeight*minDistance);
+			const double total =
+    param.communityWeight * communityScore
+    - param.waterWeight * minDistance;
+
+candidateScores.push_back({
+    communityScore, minDistance, total
+});
+				}
 
 			// Select the household location with the best cadidate score
-			int bestCandidateIndex = std::max_element(candidateScores.begin(), candidateScores.end()) - candidateScores.begin();
+			//int bestCandidateIndex = std::max_element(candidateScores.begin(), candidateScores.end()) - candidateScores.begin();
+			const auto best = std::max_element(
+			 candidateScores.begin(),
+			    candidateScores.end(),
+			    [](const HousingScore& first,
+			       const HousingScore& second) {
+		        return first.total < second.total;
+			    });
+
+			const auto bestCandidateIndex =
+			    best - candidateScores.begin();
+			
 			std::vector<int> futureHouseIntLocation;
 			locationSpace->getLocation(suitableHouseholdLocations[bestCandidateIndex]->getId(),futureHouseIntLocation);
 			householdSpace->moveTo(household->getId(),repast::Point<int>(futureHouseIntLocation));
+			housingOut << metricYear << ','
+           << household->getId().id() << ','
+           << best->community << ','
+           << best->waterDistance << ','
+           << best->total << '\n';
+
 			return true;
 		}
 }
@@ -921,8 +1050,21 @@ double AnasaziModel::calculateReputation()
 	int positive = 0;
 	for (std::vector<Household*>::iterator it = agents.begin(); it != agents.end(); ++it)
 	{
-		if ((*it)->speaksPositively(param.migBuffer, param.migMaxWitnessed))
-			positive++;
+		Household* household = *it;
+
+const bool report = household->speaksPositively(
+    param.migBuffer, param.migMaxWitnessed);
+
+reportsOut << metricYear << ','
+           << household->getId().id() << ','
+           << household->getDeaths() << ','
+           << household->getMaizeStorage() << ','
+           << static_cast<int>(report) << ','
+           << household->getLastHarvest() << ','
+           << household->getCurrentHarvest() << '\n';
+
+if (report)
+    positive++;
 	}
 	return (double)positive / N; 					// Share reporting 1
 }
@@ -983,7 +1125,7 @@ void AnasaziModel::migrationStep()
 		}
 	}
 
-	migOut << year << "," << R << "," << p << "," << arrivals << "," << settled << std::endl;
+	migOut << metricYear << "," << R << "," << p << "," << arrivals << "," << settled << std::endl;
 }
 
 void AnasaziModel::radiusDeath(Household* household, double value)
