@@ -17,6 +17,7 @@
 class AnasaziModel{
 private:
 	int year;
+	int metricYear;
 	int stopAt;
 	int boardSizeX, boardSizeY, procX, procY, bufferSize;
 	int randomSeed;
@@ -30,6 +31,12 @@ private:
 	std::ofstream out;
 
 	std::ofstream migOut; // Migration.csv
+	std::ofstream communityOut;
+	std::ofstream housingOut;
+	std::ofstream tensionOut;
+	std::ofstream reportsOut;
+	std::ofstream deathsOut;
+	void recordNaturalDeath(const Household& household, const char* phase);
 	struct Parameters
 	{
 		int startYear;
