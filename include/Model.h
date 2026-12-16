@@ -54,6 +54,7 @@ private:
 		double waterWeight;
 		double communityBaseline;
 		double penaltyStrength;
+		double communityMaxAdjustment;
 		int initMinCorn;
 		int initMaxCorn;
 		double annualVariance;

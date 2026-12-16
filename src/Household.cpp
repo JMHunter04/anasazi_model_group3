@@ -14,6 +14,7 @@ Household::Household(repast::AgentId id, int a, int deAge, int mStorage, float t
 	householdId = id;
 	age = a;
 	deathAge = deAge;
+	baseDeathAge = deAge;
 	maizeStorage = mStorage;
 	assignedField = NULL;
 	currentHarvest = -1;   // no harvest yet

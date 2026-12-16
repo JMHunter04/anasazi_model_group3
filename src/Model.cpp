@@ -117,6 +117,7 @@ AnasaziModel::AnasaziModel(std::string propsFile, int argc, char** argv, boost::
 	param.communityWeight = repast::strToDouble(props->getProperty("community.weight"));
 	param.communityBaseline = repast::strToDouble(props->getProperty("community.baseline"));
 	param.penaltyStrength = repast::strToDouble(props->getProperty("penalty.strength"));
+	param.communityMaxAdjustment = repast::strToDouble(props->getProperty("community.max.adjustment"));
 	param.waterWeight = repast::strToDouble(props->getProperty("water.weight"));
 	param.initMinCorn = repast::strToInt(props->getProperty("initial.min.corn"));
 	param.initMaxCorn = repast::strToInt(props->getProperty("initial.max.corn"));
@@ -715,9 +716,6 @@ void AnasaziModel::updateHouseholdProperties()
 		    if (neighbour->getState() != 1)
 		        continue;
 		
-		    // Exclude the household itself
-		    if (neighbour->getId() == household->getId())
-		        continue;
 		
 		    std::vector<int> neighbourLocation;
 			locationSpace->getLocation(neighbour->getId(), neighbourLocation);
@@ -726,6 +724,9 @@ void AnasaziModel::updateHouseholdProperties()
 			    pow(houseLocation[0] - neighbourLocation[0], 2) +
 			    pow(houseLocation[1] - neighbourLocation[1], 2)
 			);
+
+			if (distance == 0)
+				continue;   // own cell: exclude the household itself
 			
 			double neighbourProximity = sqrt(2 * pow(param.communityRange, 2)) - distance;
 			
@@ -734,7 +735,9 @@ void AnasaziModel::updateHouseholdProperties()
 		
 		
 		double communityPenalty = (proximityScore - param.communityBaseline)*param.penaltyStrength;
-		household->setDeathAge(currentDeathAge + communityPenalty);
+		if (communityPenalty >  param.communityMaxAdjustment) communityPenalty =  param.communityMaxAdjustment;
+		if (communityPenalty < -param.communityMaxAdjustment) communityPenalty = -param.communityMaxAdjustment;
+		household->setDeathAge(household->getBaseDeathAge() + communityPenalty);
 		communityOut << metricYear << ','
              << household->getId().id() << ','
              << proximityScore << ','

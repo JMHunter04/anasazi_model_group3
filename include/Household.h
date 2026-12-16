@@ -16,6 +16,7 @@ private:
 	int maizeStorage;
 	int age;
 	double deathAge;
+	double baseDeathAge;   // death age at birth, before community adjustment
 	float deathsWitnessed;
 	float needs;
 	float tensionFactor;
@@ -41,6 +42,7 @@ public:
 	int getLastHarvest() const { return lastHarvest; }
 	int getCurrentHarvest() const { return currentHarvest; }
 	double getDeathAge() const { return deathAge; }
+	double getBaseDeathAge() const { return baseDeathAge; }
 	int splitMaizeStored(double percentage);
 	bool checkMaize(float needs);
 	bool death();
