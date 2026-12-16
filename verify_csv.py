@@ -105,6 +105,16 @@ def verify(folder, props_path):
     baseline = float(p["community.baseline"])
     strength = float(p["penalty.strength"])
 
+    # Earlier runs accumulated the adjustment. The lifespan fix introduced
+    # community.max.adjustment and a fixed base age for each household.
+    max_adjustment = None
+    if "community.max.adjustment" in p:
+        max_adjustment = float(p["community.max.adjustment"])
+        if not math.isfinite(max_adjustment) or max_adjustment < 0:
+            raise ValueError("Invalid community.max.adjustment")
+
+    base_age = {}
+    last_threshold = {}
     community = {year: set() for year in years}
 
     for y, hid, data in households(
@@ -120,17 +130,25 @@ def verify(folder, props_path):
 
         community[y].add(hid)
 
-        check_close(
-            delta,
-            (proximity - baseline) * strength,
-            f"Community adjustment {y}/{hid}"
-        )
+        if not math.isfinite(proximity):
+            raise ValueError(f"Community: invalid proximity at {y}/{hid}")
+        if hid in last_threshold:
+            check_close(
+                before, last_threshold[hid], f"Community prior threshold {y}/{hid}"
+            )
 
-        check_close(
-            after,
-            before + delta,
-            f"Community threshold {y}/{hid}"
-        )
+        adjustment = (proximity - baseline) * strength
+        if max_adjustment is None:
+            expected_after = before + adjustment
+        else:
+            # The first threshold_before is the initial death age.
+            base = base_age.setdefault(hid, before)
+            adjustment = max(-max_adjustment, min(max_adjustment, adjustment))
+            expected_after = base + adjustment
+
+        check_close(delta, adjustment, f"Community adjustment {y}/{hid}")
+        check_close(after, expected_after, f"Community threshold {y}/{hid}")
+        last_threshold[hid] = after
 
     for y in years:
         if len(community[y]) != counts[y]:
